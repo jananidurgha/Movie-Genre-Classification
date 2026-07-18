@@ -1,0 +1,116 @@
+import pandas as pd
+import re
+import joblib
+
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.svm import LinearSVC
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+
+
+df = pd.read_csv(
+    "train_data.txt",
+    sep=" ::: ",
+    engine="python",
+    names=["ID", "TITLE", "GENRE", "PLOT"]
+)
+
+print("Dataset Loaded Successfully")
+print(df.head())
+
+
+def clean_text(text):
+    text = str(text).lower()
+    text = re.sub(r'[^a-zA-Z\s]', ' ', text)
+    text = re.sub(r'\s+', ' ', text)
+    return text
+
+df["PLOT"] = df["PLOT"].apply(clean_text)
+
+print("\nText Cleaning Completed")
+
+
+X = df["PLOT"]
+y = df["GENRE"]
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=42,
+    stratify=y
+)
+
+print("\nTraining Samples :", len(X_train))
+print("Testing Samples :", len(X_test))
+
+model = Pipeline([
+
+    (
+        "tfidf",
+        TfidfVectorizer(
+            stop_words="english",
+            max_features=50000,
+            ngram_range=(1, 2),
+            min_df=2
+        )
+    ),
+
+    (
+        "classifier",
+        LinearSVC()
+    )
+
+])
+
+print("\nModel Created Successfully")
+
+print("\nTraining Started...")
+
+model.fit(X_train, y_train)
+
+print("Training Completed Successfully")
+
+prediction = model.predict(X_test)
+
+accuracy = accuracy_score(y_test, prediction)
+
+print("\n=================================")
+print("MODEL ACCURACY")
+print("=================================")
+
+print(f"Accuracy : {accuracy * 100:.2f}%")
+
+print("\n=================================")
+print("CLASSIFICATION REPORT")
+print("=================================")
+
+print(classification_report(y_test, prediction))
+
+print("\n=================================")
+print("CONFUSION MATRIX")
+print("=================================")
+
+print(confusion_matrix(y_test, prediction))
+
+print("\n=================================")
+print("MOVIE GENRE PREDICTION")
+print("=================================")
+
+movie = """
+A detective investigates a mysterious serial killer who leaves strange clues behind.
+"""
+
+movie = clean_text(movie)
+
+result = model.predict([movie])
+
+print("\nMovie Plot:")
+print(movie)
+
+print("\nPredicted Genre:", result[0])
+
+joblib.dump(model, "movie_genre_model.pkl")
+
+print("\nModel Saved Successfully")
